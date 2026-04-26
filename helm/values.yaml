@@ -1,0 +1,10 @@
+replicaCount: 2
+
+image:
+  repository: "my-app"
+  tag: "latest"
+
+service:
+  type: NodePort
+  port: 3000
+  nodePort: 30090
