@@ -3,7 +3,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = "profile-product"
-        GHCR_REPO = "ghcr.io/YOUR_GITHUB_USERNAME/profile-product"
+        GHCR_REPO = "ghcr.io/andrewemilshokry1/profile-product"
         CONTAINER_NAME = "profile-product"
     }
 
