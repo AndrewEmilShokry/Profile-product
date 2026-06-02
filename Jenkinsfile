@@ -3,6 +3,7 @@ pipeline {
 
     environment {
         IMAGE_NAME = "profile-product"
+        GHCR_REPO = "ghcr.io/YOUR_GITHUB_USERNAME/profile-product"
         CONTAINER_NAME = "profile-product"
     }
 
@@ -12,7 +13,25 @@ pipeline {
             steps {
                 sh """
                     docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} .
-                    docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${IMAGE_NAME}:latest
+                    docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${GHCR_REPO}:${BUILD_NUMBER}
+                    docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${GHCR_REPO}:latest
+                """
+            }
+        }
+
+        stage('Login to GHCR') {
+            steps {
+                sh """
+                    echo ${GHCR_TOKEN} | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
+                """
+            }
+        }
+
+        stage('Push to GHCR') {
+            steps {
+                sh """
+                    docker push ${GHCR_REPO}:${BUILD_NUMBER}
+                    docker push ${GHCR_REPO}:latest
                 """
             }
         }
@@ -26,7 +45,7 @@ pipeline {
                     docker run -d \
                         --name ${CONTAINER_NAME} \
                         -p 3000:3000 \
-                        ${IMAGE_NAME}:${BUILD_NUMBER}
+                        ${GHCR_REPO}:${BUILD_NUMBER}
                 """
             }
         }
@@ -35,7 +54,7 @@ pipeline {
 
     post {
         success {
-            echo "Successfully deployed ${IMAGE_NAME}:${BUILD_NUMBER}"
+            echo "Successfully built, pushed, and deployed ${GHCR_REPO}:${BUILD_NUMBER}"
         }
 
         failure {
