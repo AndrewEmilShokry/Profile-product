@@ -13,6 +13,7 @@ pipeline {
             steps {
                 sh """
                     docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} .
+
                     docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${GHCR_REPO}:${BUILD_NUMBER}
                     docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${GHCR_REPO}:latest
                 """
@@ -21,9 +22,11 @@ pipeline {
 
         stage('Login to GHCR') {
             steps {
-                sh """
-                    echo ${GHCR_TOKEN} | docker login ghcr.io -u YOUR_GITHUB_USERNAME --password-stdin
-                """
+                withCredentials([string(credentialsId: 'ghcr-token', variable: 'GHCR_TOKEN')]) {
+                    sh """
+                        echo $GHCR_TOKEN | docker login ghcr.io -u andrewemilshokry1 --password-stdin
+                    """
+                }
             }
         }
 
@@ -49,7 +52,6 @@ pipeline {
                 """
             }
         }
-
     }
 
     post {
