@@ -17,7 +17,7 @@ pipeline {
                     docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} .
 
                     docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${GHCR_REPO}:${BUILD_NUMBER}
-                    docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${GHCR_REPO}:latest
+                    
                 """
             }
         }
