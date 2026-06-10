@@ -3,41 +3,52 @@ agent any
 
 ```
 environment {
-    IMAGE_NAME = "profile-product"
-    NEXUS_REPO = "192.168.1.12:8082/profile-product"
+    APP_NAME = "profile-product"
+    NEXUS_URL = "192.168.1.12:8082"
+    IMAGE_REPO = "192.168.1.12:8082/profile-product"
     CONTAINER_NAME = "profile-product"
 }
 
 stages {
+
+    stage('Checkout Code') {
+        steps {
+            checkout scm
+        }
+    }
 
     stage('Build Docker Image') {
         steps {
             sh """
                 echo "Building version: ${BUILD_NUMBER}"
 
-                docker build -t ${IMAGE_NAME}:${BUILD_NUMBER} .
+                docker build -t ${APP_NAME}:${BUILD_NUMBER} .
 
-                docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${NEXUS_REPO}:${BUILD_NUMBER}
-                docker tag ${IMAGE_NAME}:${BUILD_NUMBER} ${NEXUS_REPO}:latest
+                docker tag ${APP_NAME}:${BUILD_NUMBER} ${IMAGE_REPO}:${BUILD_NUMBER}
+                docker tag ${APP_NAME}:${BUILD_NUMBER} ${IMAGE_REPO}:latest
             """
         }
     }
 
     stage('Login to Nexus') {
         steps {
-            withCredentials([usernamePassword(credentialsId: 'nexus-creds', usernameVariable: 'USER', passwordVariable: 'PASS')]) {
+            withCredentials([usernamePassword(
+                credentialsId: 'nexus-creds',
+                usernameVariable: 'USER',
+                passwordVariable: 'PASS'
+            )]) {
                 sh """
-                    echo $PASS | docker login 192.168.1.12:8082 -u $USER --password-stdin
+                    echo "$PASS" | docker login ${NEXUS_URL} -u "$USER" --password-stdin
                 """
             }
         }
     }
 
-    stage('Push Versioned Image') {
+    stage('Push to Nexus (Versioned)') {
         steps {
             sh """
                 echo "Pushing version: ${BUILD_NUMBER}"
-                docker push ${NEXUS_REPO}:${BUILD_NUMBER}
+                docker push ${IMAGE_REPO}:${BUILD_NUMBER}
             """
         }
     }
@@ -45,7 +56,7 @@ stages {
     stage('Push Latest Tag') {
         steps {
             sh """
-                docker push ${NEXUS_REPO}:latest
+                docker push ${IMAGE_REPO}:latest
             """
         }
     }
@@ -53,13 +64,15 @@ stages {
     stage('Deploy (Docker Run)') {
         steps {
             sh """
+                echo "Deploying container ${CONTAINER_NAME}"
+
                 docker stop ${CONTAINER_NAME} || true
                 docker rm ${CONTAINER_NAME} || true
 
                 docker run -d \
                     --name ${CONTAINER_NAME} \
                     -p 3000:3000 \
-                    ${NEXUS_REPO}:${BUILD_NUMBER}
+                    ${IMAGE_REPO}:${BUILD_NUMBER}
             """
         }
     }
@@ -67,11 +80,11 @@ stages {
 
 post {
     success {
-        echo "SUCCESS: Deployed version ${BUILD_NUMBER}"
+        echo "SUCCESS: Build and deployment completed for version ${BUILD_NUMBER}"
     }
 
     failure {
-        echo "FAILED pipeline"
+        echo "FAILED: Pipeline failed"
     }
 }
 ```
