@@ -6,6 +6,8 @@ pipeline {
         NEXUS_URL = "192.168.1.12:8082"
         IMAGE_REPO = "192.168.1.12:8082/profile-product"
         CONTAINER_NAME = "profile-product"
+
+        GITOPS_REPO = "https://github.com/andrewemilshokry1/nodejs-app-gitops.git"
     }
 
     stages {
@@ -59,24 +61,33 @@ pipeline {
             }
         }
 
-        stage('Deploy (Docker Run)') {
+        // 🔥 NEW GITOPS STAGE (THIS IS THE IMPORTANT PART)
+        stage('Update GitOps Repo') {
             steps {
-                sh """
-                    docker stop ${CONTAINER_NAME} || true
-                    docker rm ${CONTAINER_NAME} || true
+                withCredentials([string(credentialsId: 'github-token', variable: 'TOKEN')]) {
+                    sh """
+                        rm -rf gitops
+                        git clone https://${TOKEN}@github.com/andrewemilshokry1/nodejs-app-gitops.git gitops
 
-                    docker run -d \
-                        --name ${CONTAINER_NAME} \
-                        -p 3000:3000 \
-                        ${IMAGE_REPO}:${BUILD_NUMBER}
-                """
+                        cd gitops
+
+                        sed -i "s|image:.*|image: ${IMAGE_REPO}:${BUILD_NUMBER}|" deployment.yaml
+
+                        git config user.email "jenkins@local"
+                        git config user.name "jenkins"
+
+                        git add deployment.yaml
+                        git commit -m "deploy: version ${BUILD_NUMBER}"
+                        git push
+                    """
+                }
             }
         }
     }
 
     post {
         success {
-            echo "SUCCESS: ${BUILD_NUMBER} deployed"
+            echo "SUCCESS: Version ${BUILD_NUMBER} deployed via GitOps"
         }
 
         failure {
