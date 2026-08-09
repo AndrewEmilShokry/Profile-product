@@ -49,7 +49,7 @@ pipeline {
             }
         }
 
-        stage('Deploy Locally') {
+        stage('Image Deploy') {
             steps {
                 sh """
                     echo "Deploying version ${BUILD_NUMBER} locally"
