@@ -3,20 +3,10 @@ pipeline {
 
     environment {
         APP_NAME = "profile-product"
-        NEXUS_URL = "192.168.1.12:8082"
-        IMAGE_REPO = "192.168.1.12:8082/profile-product"
-        CONTAINER_NAME = "profile-product"
-
-        GITOPS_REPO = "https://github.com/andrewemilshokry1/nodejs-app-gitops.git"
+        IMAGE_REPO = "ghcr.io/andrewemilshokry1/profile-product"
     }
 
     stages {
-
-        stage('Checkout Code') {
-            steps {
-                checkout scm
-            }
-        }
 
         stage('Build Docker Image') {
             steps {
@@ -31,63 +21,34 @@ pipeline {
             }
         }
 
-        stage('Login to Nexus') {
+        stage('Login to GHCR') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'nexus-creds',
-                    usernameVariable: 'USER',
-                    passwordVariable: 'PASS'
+                withCredentials([string(
+                    credentialsId: 'github-token',
+                    variable: 'GITHUB_TOKEN'
                 )]) {
                     sh """
-                        echo "$PASS" | docker login ${NEXUS_URL} -u "$USER" --password-stdin
+                        echo "\$GITHUB_TOKEN" | docker login ghcr.io \
+                            -u andrewemilshokry1 \
+                            --password-stdin
                     """
                 }
             }
         }
 
-        stage('Push Versioned Image') {
+        stage('Push Docker Image') {
             steps {
                 sh """
                     docker push ${IMAGE_REPO}:${BUILD_NUMBER}
-                """
-            }
-        }
-
-        stage('Push Latest Tag') {
-            steps {
-                sh """
                     docker push ${IMAGE_REPO}:latest
                 """
-            }
-        }
-
-        // 🔥 NEW GITOPS STAGE (THIS IS THE IMPORTANT PART)
-        stage('Update GitOps Repo') {
-            steps {
-                withCredentials([string(credentialsId: 'github-token', variable: 'TOKEN')]) {
-                    sh """
-                        rm -rf gitops
-                        git clone https://${TOKEN}@github.com/andrewemilshokry1/nodejs-app-gitops.git gitops
-
-                        cd gitops
-
-                        sed -i "s|image:.*|image: ${IMAGE_REPO}:${BUILD_NUMBER}|" deployment.yaml
-
-                        git config user.email "jenkins@local"
-                        git config user.name "jenkins"
-
-                        git add deployment.yaml
-                        git commit -m "deploy: version ${BUILD_NUMBER}"
-                        git push
-                    """
-                }
             }
         }
     }
 
     post {
         success {
-            echo "SUCCESS: Version ${BUILD_NUMBER} deployed via GitOps"
+            echo "SUCCESS: ${IMAGE_REPO}:${BUILD_NUMBER} pushed to GHCR"
         }
 
         failure {
